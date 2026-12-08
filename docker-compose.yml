@@ -1,0 +1,62 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    container_name: vectorstream-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-vectorstream}
+      POSTGRES_USER: ${POSTGRES_USER:-vectorstream}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vectorstream-local-only}
+    volumes:
+      - vectorstream_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vectorstream} -d ${POSTGRES_DB:-vectorstream}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./backend
+    container_name: vectorstream-api
+    restart: unless-stopped
+    environment:
+      DEBUG: ${DEBUG:-false}
+      SECRET_KEY: ${SECRET_KEY:-local-development-secret-change-before-deployment}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vectorstream}:${POSTGRES_PASSWORD:-vectorstream-local-only}@db:5432/${POSTGRES_DB:-vectorstream}
+      ALLOWED_HOSTS: localhost,127.0.0.1,api
+      FRONTEND_ORIGINS: http://localhost:8080,http://localhost:5173
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_GENERATION_MODEL: ${GEMINI_GENERATION_MODEL:-gemini-3.8-flash}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      GEMINI_JUDGE_ENABLED: ${GEMINI_JUDGE_ENABLED:-true}
+      VECTOR_DIMENSIONS: ${VECTOR_DIMENSIONS:-768}
+      CHUNK_SIZE: ${CHUNK_SIZE:-900}
+      CHUNK_OVERLAP: ${CHUNK_OVERLAP:-140}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-720}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8000/api/v1
+    container_name: vectorstream-frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+
+volumes:
+  vectorstream_pgdata:

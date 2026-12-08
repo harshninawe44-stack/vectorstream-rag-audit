@@ -1,0 +1,19 @@
+# Django LTS + REST API
+Django==5.2.20
+djangorestframework>=3.16.1,<3.17
+django-cors-headers>=4.7,<5
+
+# PostgreSQL + pgvector
+psycopg[binary]>=3.2,<4
+pgvector>=0.4.2,<0.6
+
+# Gemini Developer API
+# v3 SDK uses the supported Google Gen AI client interface.
+google-genai>=3.0,<4.0
+
+# Auth, environment, and deployment
+PyJWT>=2.10,<3
+python-dotenv>=1.0,<2
+argon2-cffi>=23.1,<26
+gunicorn>=23,<24
+drf-spectacular>=0.28,<1
